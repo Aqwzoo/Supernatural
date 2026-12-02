@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SUPERNATURAL: The Family Business — 3D Co-Op Investigation</title>
+
+  <!-- Google Fonts for Atmospheric Typewriter, Occult Serif & HUD -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Special+Elite&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r160 Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <!-- PeerJS for Serverless WebRTC Co-Op -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+  <style>
+    :root {
+      --bg-void: #07090d;
+      --bg-panel: rgba(12, 15, 22, 0.92);
+      --bg-card: rgba(18, 22, 32, 0.88);
+      --border-rust: #5c2a24;
+      --border-steel: #2e3748;
+      --accent-amber: #d98a2b;
+      --accent-ember: #e04f33;
+      --accent-emf-green: #2ecc71;
+      --accent-emf-red: #e74c3c;
+      --text-primary: #e6e2d8;
+      --text-muted: #8c929e;
+      --parchment-bg: #d9cbb3;
+      --parchment-dark: #bfa988;
+      --ink-color: #211913;
+      --ink-blood: #7a1c1c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-void);
+      color: var(--text-primary);
+      font-family: 'Courier Prime', monospace;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Subtle Nocturnal Vignette */
+    #vignette-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(circle at center, transparent 52%, rgba(2, 4, 8, 0.85) 100%);
+      transition: box-shadow 0.3s ease;
+    }
+
+    #vignette-overlay.hunt-danger {
+      box-shadow: inset 0 0 110px rgba(175, 24, 24, 0.65);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= LOBBY / TITLE SCREEN ================= */
+    #lobby-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px 36px;
+      background:
+        linear-gradient(180deg, rgba(6, 8, 13, 0.78) 0%, rgba(7, 10, 16, 0.88) 60%, rgba(5, 7, 11, 0.96) 100%),
+        radial-gradient(circle at 50% 20%, rgba(217, 138, 43, 0.08), transparent 65%);
+      backdrop-filter: blur(4px);
+      overflow-y: auto;
+    }
+
+    .lobby-header {
+      text-align: center;
+      border-bottom: 1px solid var(--border-rust);
+      padding-bottom: 14px;
+    }
+
+    .lobby-subtitle-top {
+      font-family: 'Special Elite', cursive;
+      font-size: 0.85rem;
+      letter-spacing: 0.35em;
+      color: var(--accent-amber);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .lobby-title {
+      font-family: 'Cinzel', serif;
+      font-weight: 900;
+      font-size: clamp(2rem, 4vw, 3.3rem);
+      letter-spacing: 0.16em;
+      color: #f2ece1;
+      text-shadow: 0 0 24px rgba(217, 138, 43, 0.35), 0 4px 10px #000;
+    }
+
+    .lobby-tagline {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      letter-spacing: 0.12em;
+      margin-top: 4px;
+    }
+
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1.25fr 0.95fr;
+      gap: 20px;
+      max-width: 1420px;
+      width: 100%;
+      margin: 18px auto;
+      flex: 1;
+      min-height: 0;
+    }
+
+    @media (max-width: 1080px) {
+      .lobby-grid {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+      }
+    }
+
+    .panel-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-steel);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-heading {
+      font-family: 'Cinzel', serif;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--accent-amber);
+      border-bottom: 1px solid rgba(217, 138, 43, 0.28);
+      padding-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Character Cards */
+    .char-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .char-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-steel);
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      position: relative;
+    }
+
+    .char-card:hover {
+      border-color: #6b7891;
+      background: rgba(26, 32, 46, 0.95);
+    }
+
+    .char-card.selected {
+      border-color: var(--accent-amber);
+      background: linear-gradient(90deg, rgba(217, 138, 43, 0.16), rgba(18, 22, 32, 0.95));
+      box-shadow: inset 3px 0 0 var(--accent-amber);
+    }
+
+    .char-name {
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      font-size: 1.02rem;
+      color: #f5efe4;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .char-role {
+      font-family: 'Courier Prime', monospace;
+      font-size: 0.74rem;
+      color: var(--accent-amber);
+      text-transform: uppercase;
+    }
+
+    .char-perk {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 5px;
+      line-height: 1.35;
+    }
+
+    /* Difficulty Buttons */
+    .diff-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .diff-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-steel);
+      color: var(--text-muted);
+      padding: 10px 8px;
+      cursor: pointer;
+      font-family: 'Courier Prime', monospace;
+      text-align: center;
+      transition: all 0.18s ease;
+    }
+
+    .diff-btn strong {
+      display: block;
+      font-family: 'Cinzel', serif;
+      font-size: 0.82rem;
+      color: var(--text-primary);
+      margin-bottom: 3px;
+    }
+
+    .diff-btn span {
+      font-size: 0.7rem;
+      display: block;
+    }
+
+    .diff-btn:hover {
+      border-color: #778399;
+    }
+
+    .diff-btn.selected {
+      border-color: var(--accent-ember);
+      background: rgba(224, 79, 51, 0.16);
+    }
+
+    .diff-btn.selected strong {
+      color: #ff9c87;
+    }
+
+    /* Case Selector (Dropdown + Scrollable Grid of all 30 Cases) */
+    .case-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    #case-dropdown {
+      width: 100%;
+      background: #0c0f16;
+      color: var(--text-primary);
+      border: 1px solid var(--accent-amber);
+      padding: 10px 12px;
+      font-family: 'Courier Prime', monospace;
+      font-size: 0.9rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .case-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      overflow-y: auto;
+      max-height: 270px;
+      padding-right: 4px;
+    }
+
+    .case-grid::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .case-grid::-webkit-scrollbar-thumb {
+      background: var(--border-rust);
+    }
+
+    .case-item {
+      background: rgba(14, 18, 26, 0.9);
+      border: 1px solid var(--border-steel);
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: left;
+    }
+
+    .case-item:hover {
+      border-color: #6b7891;
+    }
+
+    .case-item.selected {
+      border-color: var(--accent-amber);
+      background: rgba(217, 138, 43, 0.16);
+    }
+
+    .case-item-num {
+      font-size: 0.7rem;
+      color: var(--accent-amber);
+      font-weight: 700;
+    }
+
+    .case-item-title {
+      font-size: 0.82rem;
+      color: #f0ebe1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .case-brief-box {
+      background: rgba(8, 10, 15, 0.85);
+      border-left: 3px solid var(--border-rust);
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      line-height: 1.4;
+      color: #c8c2b6;
+    }
+
+    /* Deployment / Multiplayer Panel */
+    .action-btn {
+      width: 100%;
+      padding: 13px 16px;
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      font-size: 0.96rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      border: 1px solid var(--accent-amber);
+      background: linear-gradient(180deg, rgba(217, 138, 43, 0.24), rgba(145, 78, 18, 0.32));
+      color: #fff6e6;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .action-btn:hover {
+      background: linear-gradient(180deg, rgba(217, 138, 43, 0.4), rgba(168, 88, 20, 0.48));
+      box-shadow: 0 0 18px rgba(217, 138, 43, 0.3);
+    }
+
+    .action-btn.secondary {
+      border-color: var(--border-steel);
+      background: rgba(24, 30, 44, 0.9);
+      color: var(--text-primary);
+      font-size: 0.88rem;
+    }
+
+    .action-btn.secondary:hover {
+      border-color: var(--accent-amber);
+    }
+
+    .room-code-box {
+      background: #080a0f;
+      border: 1px dashed var(--accent-amber);
+      padding: 12px;
+      text-align: center;
+    }
+
+    .room-code-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    .room-code-value {
+      font-family: 'Special Elite', cursive;
+      font-size: 1.9rem;
+      letter-spacing: 0.28em;
+      color: var(--accent-amber);
+      margin: 4px 0;
+      cursor: pointer;
+    }
+
+    .join-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    #join-code-input {
+      flex: 1;
+      background: #080a0f;
+      border: 1px solid var(--border-steel);
+      color: #fff;
+      font-family: 'Special Elite', cursive;
+      font-size: 1.15rem;
+      letter-spacing: 0.25em;
+      text-align: center;
+      text-transform: uppercase;
+      padding: 10px;
+      outline: none;
+    }
+
+    #join-code-input:focus {
+      border-color: var(--accent-amber);
+    }
+
+    #btn-join-coop {
+      width: auto;
+      padding: 10px 18px;
+    }
+
+    #net-status {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      min-height: 1.2em;
+    }
+
+    .squad-roster {
+      border-top: 1px solid var(--border-steel);
+      padding-top: 10px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .squad-roster ul {
+      list-style: none;
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .squad-roster li {
+      color: #d7d2c8;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* ================= IN-GAME HUD ================= */
+    #hud-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* Top Left Objective & Case Info */
+    .hud-top-left {
+      position: absolute;
+      top: 20px;
+      left: 24px;
+      max-width: 380px;
+      background: linear-gradient(90deg, rgba(8, 10, 16, 0.82), transparent);
+      border-left: 2px solid var(--accent-amber);
+      padding: 8px 14px;
+    }
+
+    #hud-case-title {
+      font-family: 'Cinzel', serif;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--accent-amber);
+      letter-spacing: 0.08em;
+    }
+
+    #hud-objective {
+      font-size: 0.82rem;
+      color: #e4dfd5;
+      margin-top: 3px;
+    }
+
+    #hud-squad-status {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Center Crosshair & Interaction Prompt */
+    #crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 5px;
+      height: 5px;
+      background: rgba(242, 236, 225, 0.82);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    #crosshair.active-target {
+      transform: translate(-50%, -50%) scale(1.75);
+      background: var(--accent-amber);
+    }
+
+    #interact-prompt {
+      position: absolute;
+      top: calc(50% + 24px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(8, 10, 15, 0.88);
+      border: 1px solid rgba(217, 138, 43, 0.55);
+      padding: 6px 14px;
+      font-size: 0.86rem;
+      color: #f6efe2;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
+    }
+
+    #hud-toast {
+      position: absolute;
+      top: 16%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(12, 15, 22, 0.92);
+      border-left: 3px solid var(--accent-amber);
+      border-right: 3px solid var(--accent-amber);
+      padding: 8px 20px;
+      font-family: 'Special Elite', cursive;
+      font-size: 0.95rem;
+      color: #f7eedc;
+      letter-spacing: 0.08em;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    #hud-toast.visible {
+      opacity: 1;
+    }
+
+    /* Bottom Left Stamina & Health */
+    .hud-bottom-left {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+      width: 240px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .bar-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(15, 19, 28, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    #health-bar-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #8c231c, #d94336);
+      transition: width 0.2s ease;
+    }
+
+    #stamina-bar-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #b57b24, #ecc065);
+      transition: width 0.1s linear;
+    }
+
+    /* Bottom Center Tool Belt (Slots 1-5) */
+    .hud-bottom-center {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+    }
+
+    .tool-slot {
+      width: 96px;
+      height: 64px;
+      background: rgba(10, 13, 20, 0.85);
+      border: 1px solid var(--border-steel);
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      transition: all 0.15s ease;
+    }
+
+    .tool-slot.active {
+      border-color: var(--accent-amber);
+      background: rgba(28, 24, 18, 0.94);
+      transform: translateY(-4px);
+      box-shadow: 0 6px 18px rgba(217, 138, 43, 0.25);
+    }
+
+    .tool-key {
+      font-size: 0.7rem;
+      color: var(--accent-amber);
+      font-weight: 700;
+    }
+
+    .tool-name {
+      font-size: 0.74rem;
+      color: #ebe5d8;
+      line-height: 1.15;
+    }
+
+    .tool-meta {
+      font-size: 0.66rem;
+      color: var(--text-muted);
+    }
+
+    /* Live EMF LED strip inside Slot 2 */
+    .emf-leds {
+      display: flex;
+      gap: 3px;
+      margin-top: 2px;
+    }
+
+    .emf-led {
+      flex: 1;
+      height: 4px;
+      background: #1c222e;
+    }
+
+    .emf-led.on-1 { background: #2ecc71; box-shadow: 0 0 5px #2ecc71; }
+    .emf-led.on-2 { background: #a3e635; box-shadow: 0 0 5px #a3e635; }
+    .emf-led.on-3 { background: #facc15; box-shadow: 0 0 5px #facc15; }
+    .emf-led.on-4 { background: #f97316; box-shadow: 0 0 5px #f97316; }
+    .emf-led.on-5 { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+    /* Bottom Right Controls Keybind Legend */
+    .hud-bottom-right {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      text-align: right;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      line-height: 1.65;
+    }
+
+    .hud-bottom-right kbd {
+      background: rgba(20, 25, 36, 0.9);
+      border: 1px solid var(--border-steel);
+      padding: 1px 5px;
+      color: var(--accent-amber);
+      font-family: 'Courier Prime', monospace;
+    }
+
+    /* ================= JOHN WINCHESTER'S JOURNAL (J) ================= */
+    #journal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(4, 6, 10, 0.82);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .journal-book {
+      width: min(1060px, 95vw);
+      height: min(680px, 88vh);
+      background: #3b2416;
+      border: 4px solid #24140b;
+      border-radius: 6px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.92), inset 0 0 24px rgba(0, 0, 0, 0.75);
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      position: relative;
+    }
+
+    .journal-page {
+      background:
+        radial-gradient(circle at top left, rgba(255, 248, 232, 0.45), transparent 60%),
+        linear-gradient(135deg, var(--parchment-bg) 0%, var(--parchment-dark) 100%);
+      color: var(--ink-color);
+      padding: 22px 26px;
+      overflow-y: auto;
+      box-shadow: inset 0 0 28px rgba(66, 44, 22, 0.38);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+    }
+
+    .journal-page.left-page {
+      border-right: 2px solid rgba(58, 38, 20, 0.45);
+    }
+
+    .journal-header {
+      font-family: 'Special Elite', cursive;
+      font-size: 1.25rem;
+      color: var(--ink-blood);
+      border-bottom: 2px solid rgba(43, 28, 16, 0.4);
+      padding-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .journal-section-title {
+      font-family: 'Special Elite', cursive;
+      font-size: 0.95rem;
+      color: #3a2314;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    .clue-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 0.86rem;
+    }
+
+    .clue-list li {
+      padding: 6px 8px;
+      background: rgba(58, 38, 18, 0.08);
+      border-left: 3px solid var(--ink-blood);
+    }
+
+    .ritual-checklist {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.85rem;
+    }
+
+    .ritual-checklist li.done {
+      text-decoration: line-through;
+      color: #4f463c;
+    }
+
+    .deduction-box {
+      margin-top: auto;
+      background: rgba(43, 28, 16, 0.12);
+      border: 1px solid rgba(43, 28, 16, 0.35);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    #journal-monster-guess {
+      width: 100%;
+      padding: 7px 9px;
+      background: #efe5d1;
+      border: 1px solid #593c22;
+      color: var(--ink-color);
+      font-family: 'Courier Prime', monospace;
+      font-weight: 700;
+    }
+
+    #btn-confirm-deduction {
+      background: var(--ink-blood);
+      color: #f6ede0;
+      border: none;
+      padding: 8px 12px;
+      font-family: 'Special Elite', cursive;
+      font-size: 0.9rem;
+      cursor: pointer;
+      letter-spacing: 0.08em;
+    }
+
+    #btn-confirm-deduction:hover {
+      background: #962222;
+    }
+
+    .lore-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .lore-tab {
+      background: rgba(58, 38, 18, 0.14);
+      border: 1px solid rgba(58, 38, 18, 0.35);
+      padding: 4px 8px;
+      font-family: 'Courier Prime', monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--ink-color);
+      cursor: pointer;
+    }
+
+    .lore-tab.active {
+      background: var(--ink-blood);
+      color: #f7efe2;
+    }
+
+    .lore-entry {
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+
+    .lore-entry h4 {
+      font-family: 'Special Elite', cursive;
+      font-size: 1.08rem;
+      color: var(--ink-blood);
+      margin-bottom: 6px;
+    }
+
+    .lore-entry p {
+      margin-bottom: 8px;
+    }
+
+    .journal-close-hint {
+      position: absolute;
+      bottom: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #d6cfc2;
+      font-size: 0.82rem;
+      letter-spacing: 0.12em;
+    }
+
+    /* ================= PAUSE OVERLAY ================= */
+    #pause-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      background: rgba(5, 7, 12, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pause-card {
+      width: 360px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-rust);
+      padding: 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .pause-card h2 {
+      font-family: 'Cinzel', serif;
+      color: var(--accent-amber);
+      letter-spacing: 0.15em;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="vignette-overlay"></div>
+
+  <!-- ================= TITLE / CO-OP LOBBY SCREEN ================= -->
+  <section id="lobby-screen">
+    <header class="lobby-header">
+      <div class="lobby-subtitle-top">Lebanon, Kansas &bull; 39.8097&deg; N, 98.5556&deg; W</div>
+      <h1 class="lobby-title">SUPERNATURAL</h1>
+      <div class="lobby-tagline">SAVING PEOPLE &bull; HUNTING THINGS &bull; THE FAMILY BUSINESS</div>
+    </header>
+
+    <div class="lobby-grid">
+      <!-- Column 1: Hunter Selection & Difficulty -->
+      <div class="panel-box">
+        <div class="panel-heading">
+          <span>I. SELECT HUNTER</span>
+          <span id="selected-hunter-badge">DEAN</span>
+        </div>
+
+        <div class="char-list" id="character-selector">
+          <div class="char-card selected" data-character="dean">
+            <div class="char-name">
+              <span>Dean Winchester</span>
+              <span class="char-role">Point Man</span>
+            </div>
+            <div class="char-perk">+25% Rock Salt &amp; Iron Melee impact. Starts with extra Rock Salt shells and faster Impala trunk access.</div>
+          </div>
+
+          <div class="char-card" data-character="sam">
+            <div class="char-name">
+              <span>Sam Winchester</span>
+              <span class="char-role">Lore &amp; Tech</span>
+            </div>
+            <div class="char-perk">+35% Clue &amp; EMF scan range. Automatic Lore Library cross-referencing in John's Journal.</div>
+          </div>
+
+          <div class="char-card" data-character="castiel">
+            <div class="char-name">
+              <span>Castiel</span>
+              <span class="char-role">Angel of the Lord</span>
+            </div>
+            <div class="char-perk">+40% Stamina &amp; Fear resistance. Senses hex bags and supernatural cold spots through walls.</div>
+          </div>
+        </div>
+
+        <div class="panel-heading" style="margin-top: 6px;">
+          <span>II. THREAT LEVEL</span>
+        </div>
+
+        <div class="diff-group" id="difficulty-selector">
+          <button type="button" class="diff-btn selected" data-difficulty="hunter">
+            <strong>Hunter</strong>
+            <span>Balanced</span>
+          </button>
+          <button type="button" class="diff-btn" data-difficulty="men_of_letters">
+            <strong>Men of Letters</strong>
+            <span>Aggressive AI</span>
+          </button>
+          <button type="button" class="diff-btn" data-difficulty="apocalypse">
+            <strong>Apocalypse</strong>
+            <span>Lethal Hunts</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Column 2: Case File Selector (All 30 Cases) -->
+      <div class="panel-box">
+        <div class="panel-heading">
+          <span>III. CASE ARCHIVE (30 FILES)</span>
+          <span id="selected-case-code">CASE #01</span>
+        </div>
+
+        <div class="case-controls">
+          <select id="case-dropdown" aria-label="Select Case"></select>
+          <div class="case-grid" id="case-grid"></div>
+          <div class="case-brief-box" id="case-brief-box">
+            <strong>Case #01 — Woman in White:</strong> Motorists vanishing along Blackwater Bridge at midnight. Search the Pierpont Inn, Old Cemetery, and Bridge for cold spots, EMF spikes, and unburned remains.
+          </div>
+        </div>
+      </div>
+
+      <!-- Column 3: Deployment & Co-Op Lobby -->
+      <div class="panel-box">
+        <div class="panel-heading">
+          <span>IV. HIT THE ROAD</span>
+          <span>P2P CO-OP</span>
+        </div>
+
+        <button type="button" class="action-btn" id="btn-solo-hunt">Solo Hunt</button>
+
+        <button type="button" class="action-btn secondary" id="btn-host-coop">Host Co-Op Hunt</button>
+
+        <div class="room-code-box" id="room-code-container">
+          <div class="room-code-label">Co-Op Room Code (Click to Copy)</div>
+          <div class="room-code-value" id="room-code-display">-----</div>
+          <div id="net-status">Ready to connect via PeerJS</div>
+        </div>
+
+        <div class="join-row">
+          <input type="text" id="join-code-input" maxlength="5" placeholder="CODE" autocomplete="off" />
+          <button type="button" class="action-btn secondary" id="btn-join-coop">Join</button>
+        </div>
+
+        <div class="squad-roster">
+          <div>HUNTERS IN IMPALA SQUAD:</div>
+          <ul id="lobby-squad-list">
+            <li><span>You (Host)</span><span>Dean Winchester</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= IN-GAME DIEGETIC HUD ================= -->
+  <section id="hud-screen" class="hidden">
+    <div class="hud-top-left">
+      <div id="hud-case-title">CASE #01: WOMAN IN WHITE</div>
+      <div id="hud-objective">Search the Impala trunk [E] and investigate supernatural signs.</div>
+      <div id="hud-squad-status"></div>
+    </div>
+
+    <div id="crosshair"></div>
+    <div id="interact-prompt" class="hidden">[E] Investigate</div>
+    <div id="hud-toast">CLUE RECORDED IN JOURNAL</div>
+
+    <div class="hud-bottom-left">
+      <div class="bar-group">
+        <div class="bar-label">
+          <span>Vitality</span>
+          <span id="health-val-text">100%</span>
+        </div>
+        <div class="bar-track">
+          <div id="health-bar-fill"></div>
+        </div>
+      </div>
+
+      <div class="bar-group">
+        <div class="bar-label">
+          <span>Stamina</span>
+          <span id="stamina-val-text">100%</span>
+        </div>
+        <div class="bar-track">
+          <div id="stamina-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom-center" id="tool-belt">
+      <div class="tool-slot active" data-slot="1">
+        <div class="tool-key">[1] LIGHT</div>
+        <div class="tool-name">Heavy Flashlight</div>
+        <div class="tool-meta" id="slot-1-meta">ON</div>
+      </div>
+
+      <div class="tool-slot" data-slot="2">
+        <div class="tool-key">[2] EMF</div>
+        <div class="tool-name">EMF Reader</div>
+        <div class="emf-leds" id="hud-emf-leds">
+          <span class="emf-led"></span>
+          <span class="emf-led"></span>
+          <span class="emf-led"></span>
+          <span class="emf-led"></span>
+          <span class="emf-led"></span>
+        </div>
+      </div>
+
+      <div class="tool-slot" data-slot="3">
+        <div class="tool-key">[3] SALT</div>
+        <div class="tool-name">Rock Salt / Line</div>
+        <div class="tool-meta" id="slot-3-meta">8 Shells</div>
+      </div>
+
+      <div class="tool-slot" data-slot="4">
+        <div class="tool-key">[4] IRON</div>
+        <div class="tool-name">Iron Crowbar</div>
+        <div class="tool-meta" id="slot-4-meta">Ready</div>
+      </div>
+
+      <div class="tool-slot" data-slot="5">
+        <div class="tool-key">[5] UV/BOX</div>
+        <div class="tool-name">Spirit Box &amp; UV</div>
+        <div class="tool-meta" id="slot-5-meta">Standby</div>
+      </div>
+    </div>
+
+    <div class="hud-bottom-right">
+      <div><kbd>WASD</kbd> Move &bull; <kbd>SHIFT</kbd> Sprint</div>
+      <div><kbd>E</kbd> Interact &bull; <kbd>LMB</kbd> Use Tool</div>
+      <div><kbd>1-5</kbd> Gear &bull; <kbd>J</kbd> John's Journal</div>
+    </div>
+  </section>
+
+  <!-- ================= JOHN WINCHESTER'S JOURNAL OVERLAY (J) ================= -->
+  <section id="journal-overlay" class="hidden">
+    <div class="journal-book">
+      <!-- Left Page: Active Case & Discovered Clues -->
+      <div class="journal-page left-page">
+        <div class="journal-header">
+          <span>JOHN'S JOURNAL</span>
+          <span id="journal-case-badge">CASE #01</span>
+        </div>
+
+        <div>
+          <div class="journal-section-title">Discovered Evidence &amp; Signs</div>
+          <ul class="clue-list" id="journal-clues-list">
+            <li>No physical evidence logged yet. Sweep the Pierpont Inn, Cemetery, and Bridge with your EMF Reader and UV Light.</li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="journal-section-title">Hunt Elimination Protocol</div>
+          <ul class="ritual-checklist" id="journal-ritual-steps">
+            <li id="step-evidence">1. Gather 3 supernatural clues or EMF-5 spikes</li>
+            <li id="step-identify">2. Identify the entity in the Hunter's Deduction box</li>
+            <li id="step-banish">3. Salt &amp; burn remains, destroy hex bags, or strike with weakness</li>
+          </ul>
+        </div>
+
+        <div class="deduction-box">
+          <div class="journal-section-title" style="margin-bottom:0;">Hunter's Deduction</div>
+          <select id="journal-monster-guess">
+            <option value="">-- Select Suspected Entity --</option>
+          </select>
+          <button type="button" id="btn-confirm-deduction">Confirm Identification</button>
+        </div>
+      </div>
+
+      <!-- Right Page: Monster Lore Encyclopedia -->
+      <div class="journal-page right-page">
+        <div class="journal-header">
+          <span>BESTIARY &amp; LORE</span>
+          <span style="font-size:0.78rem;">DAD'S NOTES</span>
+        </div>
+
+        <div class="lore-tabs" id="journal-lore-tabs"></div>
+
+        <div class="lore-entry" id="journal-lore-content"></div>
+      </div>
+
+      <div class="journal-close-hint">PRESS [J] OR [ESC] TO CLOSE JOURNAL</div>
+    </div>
+  </section>
+
+  <!-- ================= PAUSE MENU ================= -->
+  <section id="pause-overlay" class="hidden">
+    <div class="pause-card">
+      <h2>HUNT PAUSED</h2>
+      <p style="font-size:0.82rem; color:var(--text-muted);">The dark doesn't wait long in Kansas.</p>
+      <button type="button" class="action-btn" id="btn-resume-hunt">Resume Hunt</button>
+      <button type="button" class="action-btn secondary" id="btn-open-journal-pause">Open John's Journal [J]</button>
+      <button type="button" class="action-btn secondary" id="btn-exit-lobby">Return to Impala / Lobby</button>
+    </div>
+  </section>
+
+  <!-- UI Data & Event Bridge Script -->
+  <script>
+    (function () {
+      const CASES = [
+        { id: 1, title: "Woman in White", entity: "Vengeful Spirit", zone: "Blackwater Bridge", brief: "Motorists vanishing along Blackwater Bridge at midnight. Search the Pierpont Inn, Old Cemetery, and Bridge for cold spots and unburned remains." },
+        { id: 2, title: "Blackwater Wendigo", entity: "Wendigo", zone: "Blackwater Ridge", brief: "Campers disappeared deep in Blackwater Ridge. Track mimicry voices, claw marks at the abandoned cabin, and prepare fire." },
+        { id: 3, title: "Bloody Mary", entity: "Mirror Wraith", zone: "Pierpont Inn", brief: "Victims found near shattered mirrors across town. Inspect motel room mirrors, UV handprints, and cursed glass." },
+        { id: 4, title: "Phantom Traveler", entity: "Demonic Spirit", zone: "Bobby's Salvage Yard", brief: "Sulfur traces and black-eyed apparitions spotted near Bobby's scrapyard. Check the panic room and exorcism records." },
+        { id: 5, title: "The Hook Man", entity: "Poltergeist", zone: "St. Jude's Church", brief: "Metallic scraping echoes through St. Jude's Church and Cemetery. Trace bound silver relics and grave mounds." },
+        { id: 6, title: "St. Louis Shapeshifter", entity: "Shapeshifter", zone: "Main Street Diner", brief: "Shed skin found behind Biggerson's Diner and the motel alleys. Look for retinal flare on UV and silver weapons." },
+        { id: 7, title: "Burkittsville Scarecrow", entity: "Pagan Deity", zone: "Blackwater Ridge", brief: "Annual harvest sacrifices tied to an ancient orchard altar near the woods. Locate the sacred tree and hex bags." },
+        { id: 8, title: "Faith & The Reaper", entity: "Reaper", zone: "Old Cemetery", brief: "Clockwork chills and necrotic frost spreading from St. Jude's mausoleums. Track black altar bindings." },
+        { id: 9, title: "Crossroads Hellhound", entity: "Hellhound", zone: "Main Street Crossroad", brief: "Ten-year deals coming due at midnight. Invisible hounds stalk the crossroads—use goofer dust, rock salt, and UV." },
+        { id: 10, title: "Croatoan Outbreak", entity: "Croatoan Entity", zone: "Main Street", brief: "Sulfurous blood smears and carved 'CROATOAN' warnings on Main Street storefronts. Quarantine and investigate." },
+        { id: 11, title: "Mystery Spot Trickster", entity: "Trickster", zone: "Pierpont Inn", brief: "Time loops and impossible anomalies centered around Room 102 and the diner. Uncover the demigod's reality anchor." },
+        { id: 12, title: "Blue Mist Djinn", entity: "Djinn", zone: "Salvage Yard", brief: "Victims found drained in euphoric comas with blue handprints. Track the lair inside the salvage yard warehouse." },
+        { id: 13, title: "The Rugaru", entity: "Rugaru", zone: "Blackwater Cabin", brief: "Insatiable hunger driving a local woodsman toward transformation near the ridge cabin. Fire is the only permanent end." },
+        { id: 14, title: "Song of the Siren", entity: "Siren", zone: "Main Street Diner", brief: "Townsfolk turning violently against one another after visiting the diner. Trace oxytocin residue and bronze daggers." },
+        { id: 15, title: "Fallen Idol Leshi", entity: "Pagan Deity", zone: "Lore Library", brief: "Wax relics and forest seeds discovered in the Lebanon Lore Library basement. Needs an iron axe dressed with forest dirt." },
+        { id: 16, title: "Leviathan Rising", entity: "Leviathan", zone: "Main Street", brief: "Black ooze leaking from Main Street drains and diner kitchen. Gather borax, bone of a righteous mortal, and decapitation lore." },
+        { id: 17, title: "Alpha Nest", entity: "Vampire", zone: "Salvage Yard", brief: "Nocturnal abductions linked to an abandoned boxcar in Bobby's yard. Dead man's blood and machetes required." },
+        { id: 18, title: "Keening Banshee", entity: "Banshee", zone: "Pierpont Inn", brief: "Shattered eardrums and psychic distress calls at the Pierpont Inn. Vulnerable only to gold blades and blood sigils." },
+        { id: 19, title: "Chupacabra Trail", entity: "Chupacabra", zone: "Blackwater Bridge", brief: "Livestock and stray hounds drained of blood near Blackwater Creek. Follow nocturnal tracks toward the bridge." },
+        { id: 20, title: "Pack Skinwalker", entity: "Skinwalker", zone: "Old Cemetery", brief: "Large black hounds seen shifting form among St. Jude's headstones. Silver rounds and alpha pack tracking required." },
+        { id: 21, title: "Arachne's Web", entity: "Arachne", zone: "Blackwater Cabin", brief: "Silk-wrapped cocoons hidden in the rafters of the Blackwater Ridge cabin. Burn the nest and use iron/fire." },
+        { id: 22, title: "Eve's Hybrid", entity: "Jefferson Starship", zone: "Lore Library", brief: "A hybrid apex predator combining vampire fangs and wraith spikes prowling behind the library. Silver to the heart." },
+        { id: 23, title: "Fox Spirit Kitsune", entity: "Kitsune", zone: "Old Cemetery", brief: "Precision pituitary extractions occurring near the cemetery gates. Piercing the heart is the sole fatal blow." },
+        { id: 24, title: "Twin Vetala", entity: "Vetala", zone: "Pierpont Inn", brief: "Paired hunters stalking motel guests after dark. Silver blade through the heart stops both." },
+        { id: 25, title: "Sake Shojo", entity: "Shojo", zone: "Main Street Diner", brief: "Invisible alcohol-bound spirit haunting the diner bar. Only visible when intoxicated; defeated with consecrated katana." },
+        { id: 26, title: "The Kohonta", entity: "Wendigo", zone: "Blackwater Ridge", brief: "Ancient cursed spirit bound to a buried stone artifact in the deep pine woods. Destroy the curse totem." },
+        { id: 27, title: "Nest Soul Eater", entity: "Soul Eater", zone: "Salvage Yard", brief: "Victims trapped in a temporal pocket dimension inside Bobby's junkyard. Paint a Celtic sigil to trap and banish." },
+        { id: 28, title: "Cicada Bisan", entity: "Bisan", zone: "Blackwater Ridge", brief: "Deafening cicada swarms heralding suffocation deaths near the creek. Locate and burn the insect vessel." },
+        { id: 29, title: "Cemetery Ghoul", entity: "Ghoul", zone: "Old Cemetery", brief: "Freshly dug graves at St. Jude's Cemetery with missing corpses. Destroy the head to stop the shapeshifting scavenger." },
+        { id: 30, title: "Knight of Hell", entity: "Knight of Hell", zone: "St. Jude's Church", brief: "Ancient demonic general desecrating St. Jude's altar. Devil's traps, demon-killing blade, and exorcism lore required." }
+      ];
+
+      const LORE_ENTRIES = [
+        {
+          key: "Vengeful Spirit",
+          title: "Vengeful Spirit / Ghost",
+          signs: "EMF Level 5, Freezing Cold Spots, Ectoplasm on UV, Spirit Box responses.",
+          weakness: "Rock salt temporarily disrupts form; iron disperses manifestation. Permanent kill requires salting and burning the physical bones or bound object."
+        },
+        {
+          key: "Wendigo",
+          title: "Wendigo",
+          signs: "Mimicked human cries in the woods, deep tree claw marks, rapid thermal drops.",
+          weakness: "Immune to standard bullets and iron. Must be incinerated with flare fire or torch after luring into a trap."
+        },
+        {
+          key: "Vampire",
+          title: "Vampire",
+          signs: "Retractable double fangs, heightened speed, drained blood evidence, nocturnal nest behavior.",
+          weakness: "Dead Man's Blood paralyzes them instantly. Decapitation with a sharp blade is the only permanent execution."
+        },
+        {
+          key: "Shapeshifter",
+          title: "Shapeshifter",
+          signs: "Shed skin piles, retinal camera/UV flare, erratic EMF spikes near crime scenes.",
+          weakness: "Pure silver bullet or silver knife straight to the heart."
+        },
+        {
+          key: "Hellhound",
+          title: "Crossroads Hellhound",
+          signs: "Heavy growling without visible body, sulfur trails, blood-red eyes visible only through UV or scorched glasses.",
+          weakness: "Goofer dust blocks their path; iron, angel blades, or hellhound-forged steel can slay them."
+        },
+        {
+          key: "Djinn",
+          title: "Djinn",
+          signs: "Blue mist aura, intricate dermal tattoos, victims suspended in dream-trance states.",
+          weakness: "A silver knife dipped in lamb's blood."
+        },
+        {
+          key: "Ghoul",
+          title: "Ghoul",
+          signs: "Disturbed cemetery graves, subterranean tunnels, ability to assume the form of the deceased.",
+          weakness: "Complete destruction or decapitation of the head."
+        },
+        {
+          key: "Knight of Hell",
+          title: "Demonic Entity / Knight of Hell",
+          signs: "Heavy sulfur odor, flickering neon lights, demonic Latin whispers on Spirit Box, EMF-5.",
+          weakness: "Devil's Traps immobilize them; Holy Water burns on contact; Ruby's Knife or First Blade required for Knights."
+        }
+      ];
+
+      const state = {
+        character: "dean",
+        difficulty: "hunter",
+        caseId: 1,
+        roomCode: "",
+        isJournalOpen: false,
+        isPaused: false
+      };
+
+      function generateRoomCode() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let code = "";
+        for (let i = 0; i < 5; i++) {
+          code += chars[Math.floor(Math.random() * chars.length)];
+        }
+        return code;
+      }
+
+      const dropdown = document.getElementById("case-dropdown");
+      const grid = document.getElementById("case-grid");
+      const briefBox = document.getElementById("case-brief-box");
+      const selectedCaseBadge = document.getElementById("selected-case-code");
+      const guessSelect = document.getElementById("journal-monster-guess");
+
+      // Populate all 30 Cases in both dropdown and interactive grid
+      CASES.forEach((c) => {
+        const numStr = String(c.id).padStart(2, "0");
+        const opt = document.createElement("option");
+        opt.value = String(c.id);
+        opt.textContent = `Case #${numStr} — ${c.title} (${c.zone})`;
+        dropdown.appendChild(opt);
+
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "case-item" + (c.id === 1 ? " selected" : "");
+        card.dataset.caseId = String(c.id);
+        card.innerHTML = `
+          <div class="case-item-num">CASE #${numStr} &bull; ${c.zone.toUpperCase()}</div>
+          <div class="case-item-title">${c.title}</div>
+        `;
+        card.addEventListener("click", () => selectCase(c.id));
+        grid.appendChild(card);
+      });
+
+      // Populate Monster Deduction dropdown & Bestiary Tabs
+      const uniqueEntities = [...new Set(CASES.map((c) => c.entity))];
+      uniqueEntities.forEach((ent) => {
+        const opt = document.createElement("option");
+        opt.value = ent;
+        opt.textContent = ent;
+        guessSelect.appendChild(opt);
+      });
+
+      const loreTabs = document.getElementById("journal-lore-tabs");
+      const loreContent = document.getElementById("journal-lore-content");
+
+      function renderLoreTab(entry, btnEl) {
+        document.querySelectorAll(".lore-tab").forEach((b) => b.classList.remove("active"));
+        if (btnEl) btnEl.classList.add("active");
+        loreContent.innerHTML = `
+          <h4>${entry.title}</h4>
+          <p><strong>Supernatural Signs:</strong> ${entry.signs}</p>
+          <p><strong>Elimination &amp; Weakness:</strong> ${entry.weakness}</p>
+        `;
+      }
+
+      LORE_ENTRIES.forEach((entry, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "lore-tab" + (idx === 0 ? " active" : "");
+        btn.textContent = entry.key;
+        btn.addEventListener("click", () => renderLoreTab(entry, btn));
+        loreTabs.appendChild(btn);
+        if (idx === 0) renderLoreTab(entry, btn);
+      });
+
+      function selectCase(id) {
+        state.caseId = Number(id);
+        const found = CASES.find((c) => c.id === state.caseId) || CASES[0];
+        const numStr = String(found.id).padStart(2, "0");
+        dropdown.value = String(found.id);
+        selectedCaseBadge.textContent = `CASE #${numStr}`;
+        briefBox.innerHTML = `<strong>Case #${numStr} — ${found.title}:</strong> ${found.brief}`;
+        document.querySelectorAll(".case-item").forEach((el) => {
+          el.classList.toggle("selected", Number(el.dataset.caseId) === found.id);
+        });
+      }
+
+      dropdown.addEventListener("change", (e) => selectCase(e.target.value));
+
+      // Character Selection
+      document.querySelectorAll("#character-selector .char-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          document.querySelectorAll("#character-selector .char-card").forEach((c) => c.classList.remove("selected"));
+          card.classList.add("selected");
+          state.character = card.dataset.character;
+          document.getElementById("selected-hunter-badge").textContent = state.character.toUpperCase();
+        });
+      });
+
+      // Difficulty Selection
+      document.querySelectorAll("#difficulty-selector .diff-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#difficulty-selector .diff-btn").forEach((b) => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          state.difficulty = btn.dataset.difficulty;
+        });
+      });
+
+      // Co-Op Room Code Generation & Copy
+      const codeDisplay = document.getElementById("room-code-display");
+      codeDisplay.addEventListener("click", () => {
+        if (state.roomCode && navigator.clipboard) {
+          navigator.clipboard.writeText(state.roomCode);
+          document.getElementById("net-status").textContent = `Copied room code ${state.roomCode} to clipboard!`;
+        }
+      });
+
+      document.getElementById("btn-solo-hunt").addEventListener("click", () => {
+        const selectedCase = CASES.find((c) => c.id === state.caseId) || CASES[0];
+        window.dispatchEvent(new CustomEvent("game:start-solo", {
+          detail: { character: state.character, difficulty: state.difficulty, caseData: selectedCase }
+        }));
+      });
+
+      document.getElementById("btn-host-coop").addEventListener("click", () => {
+        if (!state.roomCode) {
+          state.roomCode = generateRoomCode();
+          codeDisplay.textContent = state.roomCode;
+        }
+        const selectedCase = CASES.find((c) => c.id === state.caseId) || CASES[0];
+        window.dispatchEvent(new CustomEvent("game:host-coop", {
+          detail: { roomCode: state.roomCode, character: state.character, difficulty: state.difficulty, caseData: selectedCase }
+        }));
+      });
+
+      document.getElementById("btn-join-coop").addEventListener("click", () => {
+        const raw = document.getElementById("join-code-input").value.trim().toUpperCase();
+        if (raw.length !== 5) {
+          document.getElementById("net-status").textContent = "Enter a valid 5-letter room code.";
+          return;
+        }
+        state.roomCode = raw;
+        window.dispatchEvent(new CustomEvent("game:join-coop", {
+          detail: { roomCode: raw, character: state.character }
+        }));
+      });
+
+      // Journal Deduction Button
+      document.getElementById("btn-confirm-deduction").addEventListener("click", () => {
+        const guess = guessSelect.value;
+        if (!guess) return;
+        window.dispatchEvent(new CustomEvent("game:deduce-monster", { detail: { guess } }));
+      });
+
+      // Pause Buttons
+      document.getElementById("btn-resume-hunt").addEventListener("click", () => {
+        window.GameUI.setPaused(false);
+        const canvas = document.getElementById("game-canvas");
+        if (canvas && canvas.requestPointerLock) canvas.requestPointerLock();
+      });
+
+      document.getElementById("btn-open-journal-pause").addEventListener("click", () => {
+        window.GameUI.setPaused(false);
+        window.GameUI.toggleJournal(true);
+      });
+
+      document.getElementById("btn-exit-lobby").addEventListener("click", () => {
+        window.location.reload();
+      });
+
+      // Keyboard Shortcuts for Slots 1-5 & Journal (J)
+      window.addEventListener("keydown", (e) => {
+        const hudVisible = !document.getElementById("hud-screen").classList.contains("hidden");
+        if (!hudVisible) return;
+
+        if (e.key === "j" || e.key === "J") {
+          window.GameUI.toggleJournal();
+        } else if (e.key === "Escape" && state.isJournalOpen) {
+          window.GameUI.toggleJournal(false);
+        } else if (["1", "2", "3", "4", "5"].includes(e.key) && !state.isJournalOpen) {
+          window.GameUI.setActiveSlot(Number(e.key));
+          window.dispatchEvent(new CustomEvent("game:select-slot", { detail: { slot: Number(e.key) } }));
+        }
+      });
+
+      // Clean Public API for main.js
+      window.GameUI = {
+        CASES,
+        LORE_ENTRIES,
+        getSelection() {
+          return {
+            character: state.character,
+            difficulty: state.difficulty,
+            caseData: CASES.find((c) => c.id === state.caseId) || CASES[0],
+            roomCode: state.roomCode
+          };
+        },
+        enterGame(caseData) {
+          document.getElementById("lobby-screen").classList.add("hidden");
+          document.getElementById("hud-screen").classList.remove("hidden");
+          const numStr = String(caseData.id).padStart(2, "0");
+          document.getElementById("hud-case-title").textContent = `CASE #${numStr}: ${caseData.title.toUpperCase()}`;
+          document.getElementById("journal-case-badge").textContent = `CASE #${numStr}`;
+        },
+        setObjective(text) {
+          document.getElementById("hud-objective").textContent = text;
+        },
+        setInteractPrompt(text) {
+          const el = document.getElementById("interact-prompt");
+          const ch = document.getElementById("crosshair");
+          if (text) {
+            el.textContent = text;
+            el.classList.remove("hidden");
+            ch.classList.add("active-target");
+          } else {
+            el.classList.add("hidden");
+            ch.classList.remove("active-target");
+          }
+        },
+        showToast(msg, duration = 3000) {
+          const toast = document.getElementById("hud-toast");
+          toast.textContent = msg;
+          toast.classList.add("visible");
+          clearTimeout(toast._timer);
+          toast._timer = setTimeout(() => toast.classList.remove("visible"), duration);
+        },
+        updateBars(healthPct, staminaPct) {
+          const h = Math.max(0, Math.min(100, Math.round(healthPct)));
+          const s = Math.max(0, Math.min(100, Math.round(staminaPct)));
+          document.getElementById("health-bar-fill").style.width = `${h}%`;
+          document.getElementById("health-val-text").textContent = `${h}%`;
+          document.getElementById("stamina-bar-fill").style.width = `${s}%`;
+          document.getElementById("stamina-val-text").textContent = `${s}%`;
+        },
+        setActiveSlot(slotNum) {
+          document.querySelectorAll(".tool-slot").forEach((el) => {
+            el.classList.toggle("active", Number(el.dataset.slot) === Number(slotNum));
+          });
+        },
+        updateSlotMeta(slotNum, text) {
+          const el = document.getElementById(`slot-${slotNum}-meta`);
+          if (el) el.textContent = text;
+        },
+        updateEMF(level) {
+          const leds = document.querySelectorAll("#hud-emf-leds .emf-led");
+          leds.forEach((led, idx) => {
+            led.className = "emf-led";
+            if (idx < level) {
+              led.classList.add(`on-${idx + 1}`);
+            }
+          });
+        },
+        addClue(clueText) {
+          const list = document.getElementById("journal-clues-list");
+          if (list.children.length === 1 && list.children[0].textContent.startsWith("No physical evidence")) {
+            list.innerHTML = "";
+          }
+          const li = document.createElement("li");
+          li.textContent = clueText;
+          list.appendChild(li);
+          this.showToast(`EVIDENCE LOGGED: ${clueText.slice(0, 46)}...`);
+        },
+        setNetStatus(msg) {
+          document.getElementById("net-status").textContent = msg;
+        },
+        setDangerVignette(active) {
+          document.getElementById("vignette-overlay").classList.toggle("hunt-danger", Boolean(active));
+        },
+        toggleJournal(forceState) {
+          state.isJournalOpen = typeof forceState === "boolean" ? forceState : !state.isJournalOpen;
+          const overlay = document.getElementById("journal-overlay");
+          overlay.classList.toggle("hidden", !state.isJournalOpen);
+          if (state.isJournalOpen && document.pointerLockElement) {
+            document.exitPointerLock();
+          }
+          window.dispatchEvent(new CustomEvent("game:journal-toggle", { detail: { open: state.isJournalOpen } }));
+        },
+        setPaused(paused) {
+          state.isPaused = Boolean(paused);
+          document.getElementById("pause-overlay").classList.toggle("hidden", !state.isPaused);
+        }
+      };
+    })();
+  </script>
+
+  <!-- Main ES Module Entry Point -->
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
