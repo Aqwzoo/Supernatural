@@ -1040,14 +1040,20 @@
 
     <div class="hud-bottom-center" id="tool-belt">
       <div class="tool-slot active" data-slot="1">
-        <div class="tool-key">[1] LIGHT</div>
-        <div class="tool-name">Heavy Flashlight</div>
-        <div class="tool-meta" id="slot-1-meta">ON</div>
+        <div class="tool-key">[1] BLADE</div>
+        <div class="tool-name">Hunting Knife [LMB]</div>
+        <div class="tool-meta" id="slot-1-meta">Melee Ready</div>
       </div>
 
       <div class="tool-slot" data-slot="2">
-        <div class="tool-key">[2] EMF</div>
-        <div class="tool-name">EMF Reader</div>
+        <div class="tool-key">[2] SHOTGUN</div>
+        <div class="tool-name" id="slot-2-title">Rock Salt</div>
+        <div class="tool-meta" id="slot-2-meta">10 Rounds</div>
+      </div>
+
+      <div class="tool-slot" data-slot="3">
+        <div class="tool-key">[3] EMF</div>
+        <div class="tool-name">EMF Reader [LMB]</div>
         <div class="emf-leds" id="hud-emf-leds">
           <span class="emf-led"></span>
           <span class="emf-led"></span>
@@ -1055,18 +1061,13 @@
           <span class="emf-led"></span>
           <span class="emf-led"></span>
         </div>
-      </div>
-
-      <div class="tool-slot" data-slot="3">
-        <div class="tool-key">[3] SALT</div>
-        <div class="tool-name">Rock Salt / Line</div>
-        <div class="tool-meta" id="slot-3-meta">8 Shells</div>
+        <div class="tool-meta" id="slot-3-meta">Live Scan</div>
       </div>
 
       <div class="tool-slot" data-slot="4">
-        <div class="tool-key">[4] IRON</div>
-        <div class="tool-name">Iron Crowbar</div>
-        <div class="tool-meta" id="slot-4-meta">Ready</div>
+        <div class="tool-key">[4] SALT</div>
+        <div class="tool-name">Salt Ring / RMB Trap</div>
+        <div class="tool-meta" id="slot-4-meta">6 Salt / 4 Oil</div>
       </div>
 
       <div class="tool-slot" data-slot="5">
@@ -1146,40 +1147,17 @@
   </section>
 
   <!-- UI Data & Event Bridge Script -->
-  <script>
-    (function () {
-      const CASES = [
-        { id: 1, title: "Woman in White", entity: "Vengeful Spirit", zone: "Blackwater Bridge", brief: "Motorists vanishing along Blackwater Bridge at midnight. Search the Pierpont Inn, Old Cemetery, and Bridge for cold spots and unburned remains." },
-        { id: 2, title: "Blackwater Wendigo", entity: "Wendigo", zone: "Blackwater Ridge", brief: "Campers disappeared deep in Blackwater Ridge. Track mimicry voices, claw marks at the abandoned cabin, and prepare fire." },
-        { id: 3, title: "Bloody Mary", entity: "Mirror Wraith", zone: "Pierpont Inn", brief: "Victims found near shattered mirrors across town. Inspect motel room mirrors, UV handprints, and cursed glass." },
-        { id: 4, title: "Phantom Traveler", entity: "Demonic Spirit", zone: "Bobby's Salvage Yard", brief: "Sulfur traces and black-eyed apparitions spotted near Bobby's scrapyard. Check the panic room and exorcism records." },
-        { id: 5, title: "The Hook Man", entity: "Poltergeist", zone: "St. Jude's Church", brief: "Metallic scraping echoes through St. Jude's Church and Cemetery. Trace bound silver relics and grave mounds." },
-        { id: 6, title: "St. Louis Shapeshifter", entity: "Shapeshifter", zone: "Main Street Diner", brief: "Shed skin found behind Biggerson's Diner and the motel alleys. Look for retinal flare on UV and silver weapons." },
-        { id: 7, title: "Burkittsville Scarecrow", entity: "Pagan Deity", zone: "Blackwater Ridge", brief: "Annual harvest sacrifices tied to an ancient orchard altar near the woods. Locate the sacred tree and hex bags." },
-        { id: 8, title: "Faith & The Reaper", entity: "Reaper", zone: "Old Cemetery", brief: "Clockwork chills and necrotic frost spreading from St. Jude's mausoleums. Track black altar bindings." },
-        { id: 9, title: "Crossroads Hellhound", entity: "Hellhound", zone: "Main Street Crossroad", brief: "Ten-year deals coming due at midnight. Invisible hounds stalk the crossroads—use goofer dust, rock salt, and UV." },
-        { id: 10, title: "Croatoan Outbreak", entity: "Croatoan Entity", zone: "Main Street", brief: "Sulfurous blood smears and carved 'CROATOAN' warnings on Main Street storefronts. Quarantine and investigate." },
-        { id: 11, title: "Mystery Spot Trickster", entity: "Trickster", zone: "Pierpont Inn", brief: "Time loops and impossible anomalies centered around Room 102 and the diner. Uncover the demigod's reality anchor." },
-        { id: 12, title: "Blue Mist Djinn", entity: "Djinn", zone: "Salvage Yard", brief: "Victims found drained in euphoric comas with blue handprints. Track the lair inside the salvage yard warehouse." },
-        { id: 13, title: "The Rugaru", entity: "Rugaru", zone: "Blackwater Cabin", brief: "Insatiable hunger driving a local woodsman toward transformation near the ridge cabin. Fire is the only permanent end." },
-        { id: 14, title: "Song of the Siren", entity: "Siren", zone: "Main Street Diner", brief: "Townsfolk turning violently against one another after visiting the diner. Trace oxytocin residue and bronze daggers." },
-        { id: 15, title: "Fallen Idol Leshi", entity: "Pagan Deity", zone: "Lore Library", brief: "Wax relics and forest seeds discovered in the Lebanon Lore Library basement. Needs an iron axe dressed with forest dirt." },
-        { id: 16, title: "Leviathan Rising", entity: "Leviathan", zone: "Main Street", brief: "Black ooze leaking from Main Street drains and diner kitchen. Gather borax, bone of a righteous mortal, and decapitation lore." },
-        { id: 17, title: "Alpha Nest", entity: "Vampire", zone: "Salvage Yard", brief: "Nocturnal abductions linked to an abandoned boxcar in Bobby's yard. Dead man's blood and machetes required." },
-        { id: 18, title: "Keening Banshee", entity: "Banshee", zone: "Pierpont Inn", brief: "Shattered eardrums and psychic distress calls at the Pierpont Inn. Vulnerable only to gold blades and blood sigils." },
-        { id: 19, title: "Chupacabra Trail", entity: "Chupacabra", zone: "Blackwater Bridge", brief: "Livestock and stray hounds drained of blood near Blackwater Creek. Follow nocturnal tracks toward the bridge." },
-        { id: 20, title: "Pack Skinwalker", entity: "Skinwalker", zone: "Old Cemetery", brief: "Large black hounds seen shifting form among St. Jude's headstones. Silver rounds and alpha pack tracking required." },
-        { id: 21, title: "Arachne's Web", entity: "Arachne", zone: "Blackwater Cabin", brief: "Silk-wrapped cocoons hidden in the rafters of the Blackwater Ridge cabin. Burn the nest and use iron/fire." },
-        { id: 22, title: "Eve's Hybrid", entity: "Jefferson Starship", zone: "Lore Library", brief: "A hybrid apex predator combining vampire fangs and wraith spikes prowling behind the library. Silver to the heart." },
-        { id: 23, title: "Fox Spirit Kitsune", entity: "Kitsune", zone: "Old Cemetery", brief: "Precision pituitary extractions occurring near the cemetery gates. Piercing the heart is the sole fatal blow." },
-        { id: 24, title: "Twin Vetala", entity: "Vetala", zone: "Pierpont Inn", brief: "Paired hunters stalking motel guests after dark. Silver blade through the heart stops both." },
-        { id: 25, title: "Sake Shojo", entity: "Shojo", zone: "Main Street Diner", brief: "Invisible alcohol-bound spirit haunting the diner bar. Only visible when intoxicated; defeated with consecrated katana." },
-        { id: 26, title: "The Kohonta", entity: "Wendigo", zone: "Blackwater Ridge", brief: "Ancient cursed spirit bound to a buried stone artifact in the deep pine woods. Destroy the curse totem." },
-        { id: 27, title: "Nest Soul Eater", entity: "Soul Eater", zone: "Salvage Yard", brief: "Victims trapped in a temporal pocket dimension inside Bobby's junkyard. Paint a Celtic sigil to trap and banish." },
-        { id: 28, title: "Cicada Bisan", entity: "Bisan", zone: "Blackwater Ridge", brief: "Deafening cicada swarms heralding suffocation deaths near the creek. Locate and burn the insect vessel." },
-        { id: 29, title: "Cemetery Ghoul", entity: "Ghoul", zone: "Old Cemetery", brief: "Freshly dug graves at St. Jude's Cemetery with missing corpses. Destroy the head to stop the shapeshifting scavenger." },
-        { id: 30, title: "Knight of Hell", entity: "Knight of Hell", zone: "St. Jude's Church", brief: "Ancient demonic general desecrating St. Jude's altar. Devil's traps, demon-killing blade, and exorcism lore required." }
-      ];
+  <script type="module">
+    (async function () {
+      // Single source of truth: derive lobby cards from CASES_DATA in cases.js
+      let CASES = [];
+      try {
+        const mod = await import('./cases.js');
+        CASES = mod.CASES_LOBBY.map((c) => ({ ...c }));
+        window.CASES_LOBBY = CASES;
+      } catch (err) {
+        console.error('Failed to load cases.js — lobby will be empty.', err);
+      }
 
       const LORE_ENTRIES = [
         {

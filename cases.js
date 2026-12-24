@@ -1382,6 +1382,29 @@ export const CASES_DATA = [
 /**
  * Helper to look up a case by numeric ID (1–30), defaulting to Case #1.
  */
+// ============================================================================
+// LOBBY-SAFE SERIALIZABLE PROJECTION OF CASES_DATA
+// Single source of truth: index.html's lobby UI consumes window.CASES_LOBBY,
+// which is derived directly from CASES_DATA below. Never duplicate case data.
+// ============================================================================
+
+// Normalize: expose killRitual.steps as top-level `steps` so UI/objective code
+// (main.js startMission) always finds a valid array.
+CASES_DATA.forEach((c) => {
+  if (!Array.isArray(c.steps) && c.killRitual && Array.isArray(c.killRitual.steps)) {
+    c.steps = c.killRitual.steps;
+  }
+});
+
+export const CASES_LOBBY = CASES_DATA.map((c) => ({
+  id: c.id,
+  title: c.title,
+  category: c.category,
+  entity: c.entity,
+  zone: c.zone,
+  brief: (c.journalLore || '').split('. ')[0].trim() + '.',
+}));
+
 export function getCaseById(id) {
   return CASES_DATA.find((c) => c.id === Number(id)) || CASES_DATA[0];
 }
