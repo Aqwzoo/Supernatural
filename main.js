@@ -1216,6 +1216,53 @@ class SupernaturalGame {
     this.scene.add(relicCrate);
     this.casePropMeshes.push(relicCrate);
 
+    // Ritual Relic A: Reforged Silver Hook on St. Jude's Church Altar (Case #3)
+    const altarRelic = new THREE.Mesh(
+      new THREE.TorusGeometry(0.28, 0.055, 8, 20),
+      new THREE.MeshStandardMaterial({
+        color: 0xb9c4cf,
+        metalness: 0.92,
+        roughness: 0.24,
+        emissive: new THREE.Color(0x67e8f9),
+        emissiveIntensity: 0.35
+      })
+    );
+    altarRelic.position.set(-103.5, 0.95, 38.0);
+    altarRelic.rotation.x = Math.PI / 2;
+    this.scene.add(altarRelic);
+    this.casePropMeshes.push(altarRelic);
+    this.clueNodes.push({
+      id: 'church_altar_silver_relic',
+      isSilverRelic: true,
+      clue: { text: 'Reforged silver hook relic found on St. Jude\u2019s Church altar \u2014 salt & burn it!' },
+      position: new THREE.Vector3(-103.5, 0.95, 38.0),
+      collected: false,
+      mesh: altarRelic
+    });
+
+    // Ritual Relic B: Coptic Binding Cross in North Mausoleum (Case #4)
+    const bindingCross = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.62, 0.1),
+      new THREE.MeshStandardMaterial({
+        color: 0x1b1b22,
+        roughness: 0.85,
+        emissive: new THREE.Color(0x7f1d1d),
+        emissiveIntensity: 0.5
+      })
+    );
+    bindingCross.position.set(-106.0, 1.15, -8.0);
+    bindingCross.rotation.z = Math.PI; // inverted cross
+    this.scene.add(bindingCross);
+    this.casePropMeshes.push(bindingCross);
+    this.clueNodes.push({
+      id: 'north_mausoleum_binding_cross',
+      isBindingCross: true,
+      clue: { text: 'Black-magic Coptic binding cross located in the North Mausoleum \u2014 destroy it [E]!' },
+      position: new THREE.Vector3(-106.0, 1.15, -8.0),
+      collected: false,
+      mesh: bindingCross
+    });
+
     this.clueNodes.push({
       id: 'panic_room_arsenal',
       isArmoryRelic: true,
@@ -1234,7 +1281,13 @@ class SupernaturalGame {
     if (node) {
       node.collected = true;
       node.mesh.visible = false;
-      if (node.isHexBag) this.ritualState.hexBagsDestroyed += 1;
+      if (node.isHexBag) {
+        this.ritualState.hexBagsDestroyed += 1;
+        this.audio.playShotgunBlast(true);
+        window.GameUI?.showToast(`HEX BAG #${this.ritualState.hexBagsDestroyed} BURNED! (${Math.max(0, 4 - this.ritualState.hexBagsDestroyed)} remain)`);
+      }
+      if (node.isSilverRelic) this.ritualState.relicBurned = true;
+      if (node.isBindingCross) this.ritualState.bindingDestroyed = true;
       if (node.isEnochianSigil) this.ritualState.enochianSigils += 1;
       if (node.isArmoryRelic) {
         this.ritualState.hasFirstBlade = true;
@@ -1933,6 +1986,10 @@ class SupernaturalGame {
       if (!node.collected && this.playerPos.distanceTo(node.position) < 2.6) {
         prompt = node.isHexBag
           ? '[E] Burn Hex Bag'
+          : node.isSilverRelic
+          ? '[E] Salt & Burn Silver Relic'
+          : node.isBindingCross
+          ? '[E] Smash Black-Magic Binding Cross'
           : node.isEnochianSigil
           ? '[E] Activate Enochian Sigil'
           : node.isArmoryRelic
